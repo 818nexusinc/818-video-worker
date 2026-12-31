@@ -36,7 +36,8 @@ async function report(status, error = '') {
       const r = await fetch(CALLBACK, { method: 'POST', body: form });
       const text = await r.text();
       console.log(`Website answered HTTP ${r.status}: ${text.slice(0, 300)}`);
-      if (r.ok) return;
+      let ok = r.ok; try { ok = ok && JSON.parse(text).ok !== false; } catch { /* not JSON */ }
+      if (ok) return;
       if (r.status >= 400 && r.status < 500 && r.status !== 429) break;
     } catch (e) { console.log(`Upload attempt ${attempt} failed: ${e.message}`); }
     await new Promise((ok) => setTimeout(ok, attempt * 5000));
@@ -61,7 +62,7 @@ async function main() {
     const local = (p) => (typeof p === 'string' && p.startsWith('assets/') ? 'job/' + p.slice(7) : p);
     props.music = local(props.music); props.scenes = (props.scenes || []).map((s) => ({ ...s, photo: local(s.photo) }));
     writeFileSync(join(work, 'props.json'), JSON.stringify(props));
-    run('npx', ['remotion', 'render', 'remotion/index.jsx', 'Short', out, `--props=${join(work, 'props.json')}`, '--codec=h264', '--crf=20', '--log=info', ...(env('BROWSER_EXECUTABLE') ? [`--browser-executable=${env('BROWSER_EXECUTABLE')}`] : [])]);
+    run('npx', ['remotion', 'render', 'remotion/index.jsx', 'Short', out, `--props=${join(work, 'props.json')}`, '--codec=h264', '--crf=20', '--log=warn', ...(env('BROWSER_EXECUTABLE') ? [`--browser-executable=${env('BROWSER_EXECUTABLE')}`] : [])]);
   } else {
     run('npx', ['hyperframes', 'lint'], { cwd: project });
     run('npx', ['hyperframes', 'render', '-o', out, '--quality', QUALITY, '--no-browser-gpu'], { cwd: project });
