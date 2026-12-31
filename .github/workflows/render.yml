@@ -1,16 +1,16 @@
 name: Render video
 
 # Started by the 818 Digital Agency website (GitHub API: workflow_dispatch). One run = one video.
+# The inputs hold nothing secret: the download link and the upload token are signed with the RENDER_SECRET
+# repository secret, which only GitHub and the website know (safe on a public repository).
 on:
   workflow_dispatch:
     inputs:
       job: { description: 'Video job id on the website', required: true }
       run: { description: 'Render id', required: true }
       engine: { description: 'hyperframes or remotion', required: true, default: 'hyperframes' }
-      bundle: { description: 'Signed address of the project bundle', required: true }
-      callback: { description: 'Where to send the finished video', required: true }
-      token: { description: 'One-time token for this render', required: true }
-      seconds: { description: 'Video length (for the log)', required: false, default: '' }
+      site: { description: 'Website address', required: true }
+      exp: { description: 'Link expiry (unix time)', required: true }
 
 run-name: "Video ${{ inputs.job }} · ${{ inputs.engine }}"
 
@@ -26,8 +26,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Hide the one-time token in logs
-        run: echo "::add-mask::${{ inputs.token }}"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -44,7 +42,7 @@ jobs:
           JOB: ${{ inputs.job }}
           RUN: ${{ inputs.run }}
           ENGINE: ${{ inputs.engine }}
-          BUNDLE: ${{ inputs.bundle }}
-          CALLBACK: ${{ inputs.callback }}
-          TOKEN: ${{ inputs.token }}
+          SITE: ${{ inputs.site }}
+          EXP: ${{ inputs.exp }}
+          RENDER_SECRET: ${{ secrets.RENDER_SECRET }}
         run: node render.mjs
