@@ -1,0 +1,50 @@
+name: Render video
+
+# Started by the 818 Digital Agency website (GitHub API: workflow_dispatch). One run = one video.
+on:
+  workflow_dispatch:
+    inputs:
+      job: { description: 'Video job id on the website', required: true }
+      run: { description: 'Render id', required: true }
+      engine: { description: 'hyperframes or remotion', required: true, default: 'hyperframes' }
+      bundle: { description: 'Signed address of the project bundle', required: true }
+      callback: { description: 'Where to send the finished video', required: true }
+      token: { description: 'One-time token for this render', required: true }
+      seconds: { description: 'Video length (for the log)', required: false, default: '' }
+
+run-name: "Video ${{ inputs.job }} · ${{ inputs.engine }}"
+
+concurrency:
+  group: render-${{ inputs.job }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Hide the one-time token in logs
+        run: echo "::add-mask::${{ inputs.token }}"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install FFmpeg and fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-inter fonts-noto-color-emoji > /dev/null
+      - name: Install HyperFrames and Remotion
+        run: npm ci --no-audit --no-fund
+      - name: Render and send back
+        env:
+          JOB: ${{ inputs.job }}
+          RUN: ${{ inputs.run }}
+          ENGINE: ${{ inputs.engine }}
+          BUNDLE: ${{ inputs.bundle }}
+          CALLBACK: ${{ inputs.callback }}
+          TOKEN: ${{ inputs.token }}
+        run: node render.mjs
