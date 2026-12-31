@@ -45,6 +45,24 @@ async function report(status, error = '') {
   throw new Error('Could not send the result to the website.');
 }
 
+const MEDIA_HOSTS = () => [new URL(SITE).host, 'shotstack-assets.s3-ap-southeast-2.amazonaws.com'];
+async function localizeMedia(file) {
+  if (!existsSync(file)) return;
+  let html = readFileSync(file, 'utf8');
+  const urls = [...new Set([...html.matchAll(/(?:src|poster|href)="(https:\/\/[^"\s]+\.(?:mp4|webm|mov|jpg|jpeg|png|webp|mp3|m4a|wav))"/gi)].map((m) => m[1]))]
+    .filter((u) => MEDIA_HOSTS().includes(new URL(u).host));
+  mkdirSync(join(project, 'assets', 'remote'), { recursive: true });
+  let n = 0;
+  for (const u of urls) {
+    const name = `assets/remote/${String(++n).padStart(2, '0')}-${new URL(u).pathname.split('/').pop().replace(/[^\w.-]/g, '')}`;
+    const r = await fetch(u);
+    if (!r.ok) throw new Error(`Could not download ${u} (HTTP ${r.status}).`);
+    writeFileSync(join(project, name), Buffer.from(await r.arrayBuffer()));
+    html = html.split(u).join(name);
+  }
+  if (n) { writeFileSync(file, html); console.log(`Downloaded ${n} media file(s) for the project.`); }
+}
+
 async function main() {
   rmSync(work, { recursive: true, force: true }); mkdirSync(project, { recursive: true });
   console.log(`Job ${JOB} (${RUN}) with ${ENGINE}`);
@@ -53,6 +71,10 @@ async function main() {
   writeFileSync(join(work, 'bundle.zip'), Buffer.from(await r.arrayBuffer()));
   run('unzip', ['-q', '-o', join(work, 'bundle.zip'), '-d', project]);
   for (const f of readdirSync(project, { recursive: true })) if (String(f).includes('..')) throw new Error('Unsafe path in the project.');
+
+  // Footage and music the project links to on the website (/media/…) or on the free music host are downloaded first,
+  // so the render never depends on the network mid-way.
+  await localizeMedia(join(project, 'index.html'));
 
   if (ENGINE === 'remotion') {
     // Assets go to remotion's public/ folder; props point at them there.
