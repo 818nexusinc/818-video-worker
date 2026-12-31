@@ -3,7 +3,7 @@
 This private repository renders the videos made by the 818 Digital Agency website.
 The website writes every video as code and starts the **Render video** workflow here (Actions tab); each run:
 
-1. downloads the video project from the website (a signed link that expires after 6 hours),
+1. downloads the video project from the website (a link signed with the RENDER_SECRET repository secret, valid 6 hours),
 2. renders it with **HyperFrames** (`index.html`, HTML + GSAP) or **Remotion** (`remotion/Short.jsx`, React, from `props.json`),
 3. uploads the MP4 back to the website, which publishes it as usual.
 
@@ -20,10 +20,15 @@ so changes made here by hand are replaced at the next update.
 
 ```bash
 npm ci
-JOB=12 RUN=job-12-abc ENGINE=hyperframes BUNDLE='https://…' CALLBACK='https://…' TOKEN='…' node render.mjs
+JOB=12 RUN=job-12-abc123 ENGINE=hyperframes SITE=https://818digitalagency.com EXP=<unix time> RENDER_SECRET='…' node render.mjs
 ```
 
 ## Licences
 
 - HyperFrames: Apache-2.0 (free, open source).
 - Remotion: free for individuals and companies of up to 3 people; larger companies need a Remotion company licence (remotion.pro).
+
+## Safe as a public repository
+
+No secret is stored in the code or passed in the run inputs. The website keeps one shared secret and saves it here as the
+RENDER_SECRET repository secret (encrypted by GitHub, never shown in logs); each run signs its download and upload with it.
