@@ -2,6 +2,8 @@ import React from 'react';
 import { AbsoluteFill, Audio, Img, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 
 const C = { ground: '#0b1530', ink: '#ffffff', accent: '#7aa2ff', blue: '#2753ff', font: 'Inter, "Helvetica Neue", Helvetica, Arial, sans-serif' };
+// Same rule as the website's HyperFrames template: long titles, or a long single word such as a web address, get smaller type.
+const titleSize = (t) => { const word = Math.max(...t.split(/\s+/).map((w) => w.length)); return word > 16 || t.length > 60 ? 56 : word > 12 || t.length > 38 ? 70 : 92; };
 const MOVES = [[1.0, 1.14, 0, 0], [1.12, 1.0, -40, 40], [1.0, 1.12, 40, -40], [1.14, 1.02, 0, 0], [1.0, 1.1, -30, 0]];
 
 const Scene = ({ scene, index, frames, last }) => {
@@ -20,8 +22,8 @@ const Scene = ({ scene, index, frames, last }) => {
       {scene.photo ? <Img src={staticFile(scene.photo)} style={{ position: 'absolute', inset: -60, width: 'calc(100% + 120px)', height: 'calc(100% + 120px)', objectFit: 'cover', transform: `translateX(${x}px) scale(${scale})` }} /> : null}
       {plain ? null : <AbsoluteFill style={{ background: 'linear-gradient(180deg, rgba(11,21,48,.55) 0%, rgba(11,21,48,0) 22%, rgba(11,21,48,0) 42%, rgba(11,21,48,.88) 78%, rgba(11,21,48,.96) 100%)' }} />}
       <div style={plain ? { position: 'absolute', left: 84, right: 84, top: '50%', transform: 'translateY(-50%)', textAlign: 'center' } : { position: 'absolute', left: 84, right: 84, bottom: 300 }}>
-        {scene.title ? <h2 style={{ margin: 0, fontSize: scene.title.length > 38 ? 70 : 92, lineHeight: 1.02, fontWeight: 800, letterSpacing: '-0.035em', color: C.ink, opacity: t1, transform: `translateY(${(1 - t1) * 48}px)`, textWrap: 'balance' }}>{scene.title}</h2> : null}
-        {scene.text ? <p style={{ margin: '30px 0 0', fontSize: 44, lineHeight: 1.3, fontWeight: 500, color: plain ? C.accent : 'rgba(255,255,255,.9)', opacity: t2, transform: `translateY(${(1 - t2) * 32}px)` }}>{scene.text}</p> : null}
+        {scene.title ? <h2 style={{ margin: 0, fontSize: titleSize(scene.title), overflowWrap: 'anywhere', lineHeight: 1.02, fontWeight: 800, letterSpacing: '-0.035em', color: C.ink, opacity: t1, transform: `translateY(${(1 - t1) * 48}px)`, textWrap: 'balance' }}>{scene.title}</h2> : null}
+        {scene.text ? <p style={{ margin: '30px 0 0', fontSize: 44, lineHeight: 1.3, fontWeight: 500, color: plain ? C.accent : 'rgba(255,255,255,.9)', overflowWrap: 'anywhere', opacity: t2, transform: `translateY(${(1 - t2) * 32}px)` }}>{scene.text}</p> : null}
       </div>
     </AbsoluteFill>
   );
