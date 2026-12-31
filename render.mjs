@@ -1,21 +1,26 @@
 // 818 Digital Agency render worker.
 // Downloads a video project from the website, renders it with HyperFrames or Remotion, and uploads the MP4 back.
 // Run by .github/workflows/render.yml; can also be run by hand:
-//   JOB=12 RUN=job-12-abc ENGINE=hyperframes BUNDLE=https://… CALLBACK=https://… TOKEN=… node render.mjs
+//   JOB=12 RUN=job-12-abc123 ENGINE=hyperframes SITE=https://818digitalagency.com EXP=<unix time> RENDER_SECRET=… node render.mjs
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync, existsSync, cpSync, rmSync, statSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { createHmac } from 'node:crypto';
 
 const env = (k, d = '') => (process.env[k] ?? d).trim();
-const JOB = env('JOB'), RUN = env('RUN'), ENGINE = env('ENGINE', 'hyperframes'), BUNDLE = env('BUNDLE'), CALLBACK = env('CALLBACK'), TOKEN = env('TOKEN');
+const JOB = env('JOB'), RUN = env('RUN'), ENGINE = env('ENGINE', 'hyperframes'), SITE = env('SITE').replace(/\/+$/, ''), EXP = env('EXP'), SECRET = env('RENDER_SECRET');
 const QUALITY = env('QUALITY', 'standard');
-// Local testing only: WORKER_ALLOW_LOCAL_HTTP=1 accepts http://127.0.0.1 addresses.
-const okUrl = (u) => u.startsWith('https://') || (env('WORKER_ALLOW_LOCAL_HTTP') === '1' && u.startsWith('http://127.0.0.1:'));
-if (!/^\d+$/.test(JOB) || !RUN || !okUrl(BUNDLE) || !okUrl(CALLBACK) || !TOKEN) {
-  console.error('Missing or invalid JOB, RUN, BUNDLE, CALLBACK or TOKEN.');
+// Local testing only: WORKER_ALLOW_LOCAL_HTTP=1 accepts an http://127.0.0.1 site.
+const okSite = SITE.startsWith('https://') || (env('WORKER_ALLOW_LOCAL_HTTP') === '1' && SITE.startsWith('http://127.0.0.1:'));
+if (!/^\d+$/.test(JOB) || !/^job-\d+-[a-f0-9]+$/.test(RUN) || !/^\d+$/.test(EXP) || !okSite || !SECRET || !['hyperframes', 'remotion'].includes(ENGINE)) {
+  console.error('Missing or invalid JOB, RUN, ENGINE, SITE, EXP or the RENDER_SECRET repository secret.');
   process.exit(2);
 }
-if (new URL(BUNDLE).host !== new URL(CALLBACK).host) { console.error('Bundle and callback must be on the same website.'); process.exit(2); }
+// Same signatures as the website (VideoRender::sign): HMAC-SHA256 with the shared secret.
+const sign = (msg) => createHmac('sha256', SECRET).update(msg).digest('hex');
+const BUNDLE = `${SITE}/api/video/bundle/${JOB}?exp=${EXP}&sig=${sign(`bundle:${JOB}:${EXP}`)}`;
+const CALLBACK = `${SITE}/api/video/render/${JOB}`;
+const TOKEN = sign(`cb:${JOB}:${RUN}`);
 
 const root = resolve('.');
 const work = join(root, 'work'), project = join(work, 'project'), out = join(work, 'video.mp4');
